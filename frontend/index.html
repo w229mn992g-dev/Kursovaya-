@@ -1,0 +1,129 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дебиторская задолженность</title>
+<style>
+*{box-sizing:border-box}body{background:#edf2f5;color:#13324b;font:17px Arial,sans-serif;margin:0}
+main{max-width:1040px;margin:4vh auto;padding:22px} h1{font-size:34px;letter-spacing:-1px;margin:10px 0 25px}
+h2{font-size:23px;margin:0 0 18px}header{font-size:14px;color:#326060;font-weight:bold;letter-spacing:2px}
+article{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+form,section{border:1px solid #d4dfe3;border-radius:14px;background:white;padding:26px}
+label,section div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+input{font:17px monospace;width:128px;padding:8px;text-align:right;border:1px solid #a5b6c3;border-radius:5px;color:inherit}
+button{background:#096964;font-size:18px;color:white;border:0;border-radius:8px;padding:13px;margin-top:15px;width:100%;cursor:pointer}
+section div{border-bottom:1px solid #dae2e7;padding:16px 0}b{white-space:nowrap}
+output{display:block;margin-top:21px;padding:16px;background:#e6f5ef;color:#12574d;font-weight:bold;border-radius:6px}
+output.err{background:#fff0eb;color:#872b0d}small{display:block;margin-top:18px;line-height:1.5;color:#486176}
+@media(max-width:800px){article{grid-template-columns:1fr}main{padding:10px}form,section{padding:16px}input{width:110px}}
+main{margin:0 auto}nav{display:flex;align-items:center;gap:10px;color:#546777;margin:0 0 15px;flex-wrap:wrap}
+nav button,a{color:#125e61;background:white;border:1px solid #cbdcdf;margin:0;width:auto;padding:9px 14px;font-size:16px;text-decoration:none;border-radius:6px}
+[hidden]{display:none!important}#login{max-width:480px;margin:32px auto}#login input{width:60%;text-align:left}
+#extra{margin-top:12px}#extra div{display:block}#extra p{margin:9px 0}
+table{border-collapse:collapse;font-size:16px;width:100%}td,th{padding:10px 6px;border-bottom:1px solid #d5dde0;text-align:left}
+#extra{overflow:auto}#state{margin-right:auto;color:#094f50}#tests{columns:2}#tests p{break-inside:avoid;font-size:15px}
+#tests strong{color:#146d56}#tests .fail{color:#af3110} small{font-size:15px}
+h1{margin:8px 0 20px}header{letter-spacing:1.4px;margin:7px 0}
+@media(max-width:800px){#tests{columns:1}h1{font-size:26px}nav button,a{padding:8px}}
+</style><main><header>АНАЛИЗ РАСЧЁТОВ С ПОКУПАТЕЛЯМИ</header>
+<h1>Дебиторская задолженность</h1>
+<form id="login"><h2>Вход в систему</h2>
+<label>Логин <input required name="username" autocomplete="username"></label>
+<label>Пароль <input required type="password" name="password" autocomplete="current-password"></label>
+<button>Войти</button><small id="hint">Для расчёта войдите под учебной учётной записью. Используйте только учебные данные.</small></form>
+<nav hidden><b id="state"></b><button id="home">Калькулятор</button><button id="historyBtn">История</button><button id="testBtn" hidden>Автотесты</button><a href="/tools.html" target="_blank">Запросы API</a><button id="exit">Выйти</button></nav>
+<article hidden><form id="data"><h2>Данные за период</h2>
+<label>Продажи с отсрочкой, ₽ <input name="sales" value="12000000"></label>
+<label>Долг на начало, ₽ <input name="opening" value="900000"></label>
+<label>Долг на конец, ₽ <input name="closing" value="1500000"></label>
+<label>Из него просрочено, ₽ <input name="overdue" value="300000"></label>
+<label>Дней в периоде <input name="days" value="360"></label>
+<label>Целевой срок, дней <input name="target" value="30"></label>
+<button>Рассчитать</button></form>
+<section><h2>Результат</h2><aside></aside><output aria-live="polite">Введите целые значения и нажмите «Рассчитать».</output>
+<small>Отклонение показывает разницу между средним долгом и его целевым уровнем при тех же продажах.</small></section></article>
+<section id="extra" hidden></section></main>
+<script>
+const $=s=>document.querySelector(s), login=$('#login'), form=$('#data')
+const box=$('aside'),msg=$('output'),extra=$('#extra')
+let token='',role=''
+const money=x=>x===null?'Нет долга':x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})
+function view(screen){
+ login.hidden=screen!=='login'
+ $('nav').hidden=screen==='login'
+ $('article').hidden=screen!=='calc'
+ extra.hidden=screen!=='extra'
+ $('#testBtn').hidden=!['admin','owner'].includes(role)
+}
+function reset(){
+ token='';role='';box.replaceChildren();extra.replaceChildren()
+ msg.textContent='Введите данные и нажмите «Рассчитать».'
+ msg.className='';form.reset();view('login')
+}
+async function request(path,data){
+ const headers={'Content-Type':'application/json'}
+ if(token)headers.Authorization='Bearer '+token
+ const r=await fetch('/api/v1.1/'+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined})
+ const y=await r.json()
+ if(r.status===401){
+  const text=token?'Срок сеанса истёк. Войдите повторно.':'Проверьте логин и пароль.'
+  reset();$('#hint').textContent=text;throw Error(text)}
+ if(!r.ok)throw Error('HTTP '+r.status+' · '+y.error)
+ return y
+}
+login.onsubmit=async e=>{
+ e.preventDefault()
+ const fields=Object.fromEntries(new FormData(login))
+ try{
+  const a=await request('auth/login',fields)
+  token=a.token;role=a.role
+  $('#state').textContent=fields.username+' / '+role
+  login.reset();view('calc')
+ }catch(err){$('#hint').textContent=err.message}
+}
+$('#exit').onclick=async()=>{try{await request('auth/logout',{})}finally{reset()}}
+$('#home').onclick=()=>view('calc')
+function elem(parent,tag,text){
+ const node=document.createElement(tag);node.textContent=text;parent.append(node);return node
+}
+$('#historyBtn').onclick=async()=>{
+ view('extra');extra.replaceChildren();elem(extra,'h2','Последние расчёты')
+ try{
+ const a=await request('works/history-individual?limit=10')
+ if(!a.length){elem(extra,'p','История пока пуста.');return}
+ const t=elem(extra,'table',''),row=elem(t,'tr','')
+ for(const k of ['№','Средний долг, ₽','Срок, дн.','Цель, дн.','Отклонение, ₽','Просрочка, %'])elem(row,'th',k)
+ for(const x of a){
+  const r=elem(t,'tr','')
+  for(const k of [x.id,money(x.result.average),money(x.result.dso),x.input.target,money(x.result.gap),money(x.result.share)])elem(r,'td',k)
+ }
+ }catch(err){elem(extra,'p',err.message)}
+}
+$('#testBtn').onclick=async()=>{
+ view('extra');extra.replaceChildren()
+ try{
+ const a=await request('admin/run-tests')
+ elem(extra,'h2','Пройдено '+a.passed+' из '+a.total_tests+' проверок')
+ const list=elem(extra,'article','');list.id='tests';list.style.display='block'
+ for(const c of a.test_cases){
+ const p=elem(list,'p','')
+ const b=elem(p,'strong',c.status==='PASSED'?'✓ ':'× ')
+ if(c.status!=='PASSED')b.className='fail'
+ p.append(c.tc_id+'. '+c.name)}
+ }catch(err){elem(extra,'p',err.message)}
+}
+form.onsubmit=async e=>{
+ e.preventDefault();box.replaceChildren();msg.className='';msg.textContent='Вычисление…'
+ try{
+ const x={}
+ for(const [k,v] of new FormData(form)){
+ if(!/^-?\d+$/.test(v)||!Number.isSafeInteger(+v))throw Error('В каждом поле должно быть целое число в допустимом диапазоне.')
+ x[k]=+v}
+ const y=await request('works/calc-individual',x)
+ for(const [k,label] of Object.entries({average:'Средний долг, ₽',turnover:'Обороты за период',dso:'Срок оплаты, дней',gap:'Отклонение, ₽',share:'Доля просрочки, %'})){
+ const line=document.createElement('div'),b=document.createElement('b')
+ const precise=k==='dso' && y.status!==0 && Number(y.dso.toFixed(2))===x.target
+ b.textContent=precise?y.dso.toLocaleString('ru-RU',{maximumFractionDigits:12}):y[k]===null?'Нет долга':y[k].toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})
+ line.append(label,b);box.append(line)}
+ msg.textContent=['Срок ниже цели','Срок совпадает с целью','Срок выше цели'][y.status+1]
+ }catch(err){msg.className='err';msg.textContent=err.message}
+}
+</script></html>

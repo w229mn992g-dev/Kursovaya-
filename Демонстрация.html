@@ -1,0 +1,59 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Дебиторская задолженность</title>
+<style>
+*{box-sizing:border-box}body{background:#edf2f5;color:#13324b;font:17px Arial,sans-serif;margin:0}
+main{max-width:1040px;margin:4vh auto;padding:22px} h1{font-size:34px;letter-spacing:-1px;margin:10px 0 25px}
+h2{font-size:23px;margin:0 0 18px}header{font-size:14px;color:#326060;font-weight:bold;letter-spacing:2px}
+article{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+form,section{border:1px solid #d4dfe3;border-radius:14px;background:white;padding:26px}
+label,section div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+input{font:17px monospace;width:128px;padding:8px;text-align:right;border:1px solid #a5b6c3;border-radius:5px;color:inherit}
+button{background:#096964;font-size:18px;color:white;border:0;border-radius:8px;padding:13px;margin-top:15px;width:100%;cursor:pointer}
+section div{border-bottom:1px solid #dae2e7;padding:16px 0}b{white-space:nowrap}
+output{display:block;margin-top:21px;padding:16px;background:#e6f5ef;color:#12574d;font-weight:bold;border-radius:6px}
+output.err{background:#fff0eb;color:#872b0d}small{display:block;margin-top:18px;line-height:1.5;color:#486176}
+@media(max-width:800px){article{grid-template-columns:1fr}main{padding:10px}form,section{padding:16px}input{width:110px}}
+</style><main><header>АВТОНОМНЫЙ ПРИМЕР НА JAVASCRIPT</header><h1>Дебиторская задолженность</h1>
+<article><form><h2>Данные за период</h2>
+<label>Продажи с отсрочкой, ₽ <input name="sales" value="12000000"></label>
+<label>Долг на начало, ₽ <input name="opening" value="900000"></label>
+<label>Долг на конец, ₽ <input name="closing" value="1500000"></label>
+<label>Из него просрочено, ₽ <input name="overdue" value="300000"></label>
+<label>Дней в периоде <input name="days" value="360"></label>
+<label>Целевой срок, дней <input name="target" value="30"></label>
+<button>Рассчитать</button></form>
+<section><h2>Результат</h2><aside></aside><output aria-live="polite">Введите целые значения и нажмите «Рассчитать».</output>
+<small>Отклонение показывает разницу между средним долгом и его целевым уровнем при тех же продажах.</small></section></article></main>
+<script>
+function preview(x) {
+ const {sales:s,opening:b,closing:e,overdue:o,days:d,target:t}=x
+ const cap=1e12
+ if(s<1||s>cap)throw Error("Продажи должны быть от 1 до 10¹² руб.")
+ if([b,e,o].some(n=>n<0||n>cap))throw Error("Сумма долга вне диапазона 0…10¹² руб.")
+ if(o>e)throw Error("Просрочка больше конечного остатка.")
+ if(!b&&!e)throw Error("Оба остатка нулевые. Оборот не определён.")
+ if(d<1||d>366)throw Error("Длина периода должна быть от 1 до 366 дней.")
+ if(t<1||t>365)throw Error("Целевой срок должен быть от 1 до 365 дней.")
+ const a=(b+e)/2,f=(b+e)*d-2*s*t
+ return {average:a,turnover:s/a,dso:a*d/s,gap:f/(2*d),share:e?100*o/e:null,status:Math.sign(f)}
+}
+
+const form=document.querySelector('form'),box=document.querySelector('aside'),msg=document.querySelector('output')
+form.onsubmit=async e=>{
+ e.preventDefault();box.replaceChildren();msg.className='';msg.textContent='Вычисление…'
+ try{
+ const x={}
+ for(const [k,v] of new FormData(form)){
+ if(!/^-?\d+$/.test(v)||!Number.isSafeInteger(+v))throw Error('В каждом поле должно быть целое число в допустимом диапазоне.')
+ x[k]=+v}
+ const y=preview(x)
+ for(const [k,label] of Object.entries({average:'Средний долг, ₽',turnover:'Обороты за период',dso:'Срок оплаты, дней',gap:'Отклонение, ₽',share:'Доля просрочки, %'})){
+ const line=document.createElement('div'),b=document.createElement('b')
+ const precise=k==='dso' && y.status!==0 && Number(y.dso.toFixed(2))===x.target
+ b.textContent=precise?y.dso.toLocaleString('ru-RU',{maximumFractionDigits:12}):y[k]===null?'Нет долга':y[k].toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})
+ line.append(label,b);box.append(line)}
+ msg.textContent=['Срок ниже цели','Срок совпадает с целью','Срок выше цели'][y.status+1]
+ }catch(err){msg.className='err';msg.textContent=err.message}
+}
+</script></html>

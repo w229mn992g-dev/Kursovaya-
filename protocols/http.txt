@@ -1,0 +1,77 @@
+Исходный сервер
+GET /health 200
+POST /auth/login 200
+GET /admin/run-tests 200
+Штатные тесты 20 20
+POST /works/calc-individual 200
+{'roas': 2.5, 'net_marketing_profit': 13000, 'romi_percentage': 108.333}
+POST /works/calc-individual 400
+{'status': 400, 'error': 'Request failed', 'path': '/api/v1.1/works/calc-individual'}
+Сервер с калькулятором
+GET /health 200
+GET /counters 200
+GET /history 200
+POST /auth/register 200
+POST /auth/login 200
+PUT /auth/users/password 200
+POST /auth/logout 200
+POST /auth/login 200
+GET /auth/users 200
+GET /admin/stats 200
+DELETE /auth/users 200
+GET /admin/run-tests 200
+Автотесты 40 40
+POST /works/calc-individual 401
+GET /works/history-individual 401
+POST /auth/login 200
+GET /auth/profile 200
+POST /auth/refresh 200
+POST /works/calc 200
+{'count': 5, 'mean': 3, 'median': 3, 'mode': None, 'variance': 2.5, 'std_deviation': 1.58114}
+GET /works/history 200
+GET /works/history-individual 200
+POST /works/calc-individual 200
+{'average': 1200000, 'turnover': 10, 'dso': 36, 'gap': 200000, 'share': 20, 'status': 1}
+POST /works/calc-individual 200
+{'average': 1200000, 'turnover': 10, 'dso': 36, 'gap': 0, 'share': 20, 'status': 0}
+POST /works/calc-individual 200
+{'average': 1200000, 'turnover': 10, 'dso': 36, 'gap': -133333.33333333334, 'share': 20, 'status': -1}
+POST /works/calc-individual 400
+{'error': 'Просрочка больше конечного остатка.'}
+POST /works/calc-individual 400
+{'error': 'Длина периода должна быть от 1 до 366 дней.'}
+POST /works/calc-individual 400
+{'error': 'Целевой срок должен быть от 1 до 365 дней.'}
+POST /works/calc-individual 400
+{'error': 'Оба остатка нулевые. Оборот не определён.'}
+POST /works/calc-individual 400
+{'error': 'Продажи должны быть от 1 до 10^12 руб.'}
+POST /works/calc-individual 400
+{'error': 'Сумма долга вне диапазона 0..10^12 руб.'}
+POST /works/calc-individual 400
+{'error': 'Сумма долга вне диапазона 0..10^12 руб.'}
+POST /works/calc-individual 400
+{'error': 'Нарушена структура JSON.'}
+POST /works/calc-individual 400
+{'error': 'Требуется целое число без пробелов.'}
+POST /works/calc-individual 400
+{'error': 'Требуется целое число без пробелов.'}
+POST /works/calc-individual 400
+{'error': 'Нарушена структура JSON.'}
+POST /works/calc-individual 400
+{'error': 'Неизвестное или повторное поле.'}
+GET /works/history-individual 200
+GET /works/history-individual?limit=2 200
+SQLite ('3.55.0',)
+SQLite: 4 записи, в т. ч. 3 индивидуальных, 0 записей после ошибок.
+POST /auth/logout 200
+Испытания завершены.
+control 200 Срок выше цели
+equal 200 Срок совпадает с целью
+below 200 Срок ниже цели
+empty 200 Срок совпадает с целью
+hundred 200 Срок совпадает с целью
+round 200 Срок выше цели
+over 400 HTTP 400 · Просрочка больше конечного остатка.
+zero 400 HTTP 400 · Продажи должны быть от 1 до 10^12 руб.
+period 400 HTTP 400 · Длина периода должна быть от 1 до 366 дней.
